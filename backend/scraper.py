@@ -16,16 +16,31 @@ logger = logging.getLogger(__name__)
 
 # Target cities
 TARGET_CITIES = [
+    # Texas
     {"city": "Houston", "state": "TX"},
     {"city": "Dallas", "state": "TX"},
     {"city": "San Antonio", "state": "TX"},
     {"city": "Austin", "state": "TX"},
+    # Illinois
     {"city": "Chicago", "state": "IL"},
+    # Missouri
     {"city": "Kansas City", "state": "MO"},
+    # Indiana
     {"city": "Indianapolis", "state": "IN"},
+    # Minnesota
     {"city": "Minneapolis", "state": "MN"},
+    # Florida — South
     {"city": "Miami", "state": "FL"},
     {"city": "Fort Lauderdale", "state": "FL"},
+    {"city": "West Palm Beach", "state": "FL"},
+    {"city": "Boca Raton", "state": "FL"},
+    {"city": "Naples", "state": "FL"},
+    {"city": "Key West", "state": "FL"},
+    # Florida — Central & North
+    {"city": "Orlando", "state": "FL"},
+    {"city": "Tampa", "state": "FL"},
+    {"city": "St. Petersburg", "state": "FL"},
+    {"city": "Jacksonville", "state": "FL"},
 ]
 
 # Search for any menu item containing "brûlée" (and spelling variants)
