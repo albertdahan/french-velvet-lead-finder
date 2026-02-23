@@ -18,6 +18,6 @@ COPY backend/ .
 # Copy frontend build to /app/frontend/dist (main.py looks at parent.parent / "frontend" / "dist")
 COPY --from=frontend-build /app/frontend/dist /app/frontend/dist
 
-EXPOSE 8000
+EXPOSE ${PORT:-8000}
 
 CMD ["python", "main.py"]
