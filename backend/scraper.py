@@ -66,63 +66,81 @@ class GooglePlacesScraper:
         self.api_key = api_key or os.getenv("GOOGLE_PLACES_API_KEY")
         self.base_url = "https://places.googleapis.com/v1/places"
 
+    # Multiple targeted queries to maximize creme brulee-related results
+    SEARCH_QUERIES = [
+        "creme brulee restaurant in {city}, {state}",
+        "creme brulee dessert restaurant {city} {state}",
+        "French restaurant creme brulee {city} {state}",
+        "fine dining creme brulee {city} {state}",
+        "bistro creme brulee {city} {state}",
+        "restaurant brulee dessert menu {city} {state}",
+    ]
+
     def search_restaurants(self, city: str, state: str) -> List[Dict]:
         if not self.api_key:
             logger.warning("Google Places API key not set, skipping")
             return []
 
         results = []
-        query = f"restaurants with creme brulee dessert in {city}, {state}"
+        seen_place_ids = set()
 
-        try:
-            # Text Search (New)
-            url = f"{self.base_url}:searchText"
-            headers = {
-                "Content-Type": "application/json",
-                "X-Goog-Api-Key": self.api_key,
-                "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.rating,places.priceLevel,places.location,places.id,places.nationalPhoneNumber,places.websiteUri",
-            }
-            body = {
-                "textQuery": query,
-                "includedType": "restaurant",
-                "maxResultCount": 20,
-            }
-            response = requests.post(url, json=body, headers=headers, timeout=15)
-            data = response.json()
-
-            if "error" in data:
-                logger.warning(f"Google Places API error: {data['error'].get('message', 'Unknown error')}")
-                return []
-
-            price_map = {
-                "PRICE_LEVEL_FREE": "$",
-                "PRICE_LEVEL_INEXPENSIVE": "$",
-                "PRICE_LEVEL_MODERATE": "$$",
-                "PRICE_LEVEL_EXPENSIVE": "$$$",
-                "PRICE_LEVEL_VERY_EXPENSIVE": "$$$$",
-            }
-
-            for place in data.get("places", []):
-                location = place.get("location", {})
-                lead = {
-                    "restaurant_name": place.get("displayName", {}).get("text", ""),
-                    "address": place.get("formattedAddress", ""),
-                    "city": city,
-                    "state": state,
-                    "google_rating": place.get("rating"),
-                    "price_range": price_map.get(place.get("priceLevel", ""), "$$"),
-                    "latitude": location.get("latitude"),
-                    "longitude": location.get("longitude"),
-                    "phone": place.get("nationalPhoneNumber"),
-                    "website": place.get("websiteUri"),
-                    "source": "google",
+        for query_template in self.SEARCH_QUERIES:
+            query = query_template.format(city=city, state=state)
+            try:
+                url = f"{self.base_url}:searchText"
+                headers = {
+                    "Content-Type": "application/json",
+                    "X-Goog-Api-Key": self.api_key,
+                    "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.rating,places.priceLevel,places.location,places.id,places.nationalPhoneNumber,places.websiteUri",
                 }
-                results.append(lead)
-                time.sleep(0.2)  # Rate limiting
+                body = {
+                    "textQuery": query,
+                    "includedType": "restaurant",
+                    "maxResultCount": 20,
+                }
+                response = requests.post(url, json=body, headers=headers, timeout=15)
+                data = response.json()
 
-        except Exception as e:
-            logger.error(f"Google Places search error for {city}: {e}")
+                if "error" in data:
+                    logger.warning(f"Google Places API error for query '{query}': {data['error'].get('message', 'Unknown error')}")
+                    continue
 
+                price_map = {
+                    "PRICE_LEVEL_FREE": "$",
+                    "PRICE_LEVEL_INEXPENSIVE": "$",
+                    "PRICE_LEVEL_MODERATE": "$$",
+                    "PRICE_LEVEL_EXPENSIVE": "$$$",
+                    "PRICE_LEVEL_VERY_EXPENSIVE": "$$$$",
+                }
+
+                for place in data.get("places", []):
+                    place_id = place.get("id", "")
+                    if place_id in seen_place_ids:
+                        continue
+                    seen_place_ids.add(place_id)
+
+                    location = place.get("location", {})
+                    lead = {
+                        "restaurant_name": place.get("displayName", {}).get("text", ""),
+                        "address": place.get("formattedAddress", ""),
+                        "city": city,
+                        "state": state,
+                        "google_rating": place.get("rating"),
+                        "price_range": price_map.get(place.get("priceLevel", ""), "$$"),
+                        "latitude": location.get("latitude"),
+                        "longitude": location.get("longitude"),
+                        "phone": place.get("nationalPhoneNumber"),
+                        "website": place.get("websiteUri"),
+                        "source": "google",
+                    }
+                    results.append(lead)
+
+                time.sleep(0.3)  # Rate limiting between queries
+
+            except Exception as e:
+                logger.error(f"Google Places search error for '{query}': {e}")
+
+        logger.info(f"  Google Places: {len(results)} unique results across {len(self.SEARCH_QUERIES)} queries")
         return results
 
 
